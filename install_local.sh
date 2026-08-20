@@ -5,38 +5,6 @@ YELLOW='\033[1;33m'
 GREEN='\033[0;32m'
 NC='\033[0m' # No Color
 
-UPSTREAM_REMOTE="${CABLES_UPSTREAM_REMOTE:=upstream}"
-UPSTREAM_BRANCH="${CABLES_UPSTREAM_BRANCH:=develop}"
-SYNC_BRANCH="${CABLES_SYNC_BRANCH:=cables-develop}"
-WORK_BRANCH="${CABLES_WORK_BRANCH:=dev}"
-
-if [ "$1" = "https" ]; then
-
-  CABLES_CORE_UPSTREAM="${CABLES_CORE_UPSTREAM:=https://github.com/cables-gl/cables.git}"
-  CABLES_UI_UPSTREAM="${CABLES_UI_UPSTREAM:=https://github.com/cables-gl/cables_ui.git}"
-  CABLES_ELECTRON_UPSTREAM="${CABLES_ELECTRON_UPSTREAM:=https://github.com/cables-gl/cables_electron.git}"
-
-  CABLES_DEV_REPO="${CABLES_DEV_REPO:=https://github.com/CompositeSync/cables_dev.git}"
-  CABLES_CORE_REPO="${CABLES_CORE_REPO:=https://github.com/CompositeSync/cables.git}"
-  CABLES_API_REPO="${CABLES_API_REPO:=https://github.com/undev-studio/cables_api.git}"
-  CABLES_UI_REPO="${CABLES_UI_REPO:=https://github.com/CompositeSync/cables_ui.git}"
-  CABLES_ELECTRON_REPO="${CABLES_ELECTRON_REPO:=https://github.com/CompositeSync/cables_electron.git}"
-  CABLES_EXTENSION_OPS_REPO="${CABLES_EXTENSION_OPS_REPO:=https://github.com/cables-gl/cables_extensionops.git}"
-  CABLES_ASSET_LIBRARY_REPO="${CABLES_ASSET_LIBRARY_REPO:=https://github.com/cables-gl/cables-asset-library.git}"
-else
-  CABLES_CORE_UPSTREAM="${CABLES_CORE_UPSTREAM:=git@github.com:cables-gl/cables.git}"
-  CABLES_UI_UPSTREAM="${CABLES_UI_UPSTREAM:=git@github.com:cables-gl/cables_ui.git}"
-  CABLES_ELECTRON_UPSTREAM="${CABLES_ELECTRON_UPSTREAM:=git@github.com:cables-gl/cables_electron.git}"
-
-  CABLES_DEV_REPO="${CABLES_DEV_REPO:=git@github.com:CompositeSync/cables_dev.git}"
-  CABLES_CORE_REPO="${CABLES_CORE_REPO:=git@github.com:CompositeSync/cables.git}"
-  CABLES_API_REPO="${CABLES_API_REPO:=git@github.com:undev-studio/cables_api.git}"
-  CABLES_UI_REPO="${CABLES_UI_REPO:=git@github.com:CompositeSync/cables_ui.git}"
-  CABLES_ELECTRON_REPO="${CABLES_ELECTRON_REPO:=git@github.com:CompositeSync/cables_electron.git}"
-  CABLES_EXTENSION_OPS_REPO="${CABLES_EXTENSION_OPS_REPO:=git@github.com:cables-gl/cables_extensionops.git}"
-  CABLES_ASSET_LIBRARY_REPO="${CABLES_ASSET_LIBRARY_REPO:=git@github.com:cables-gl/cables-asset-library.git}"
-fi
-
 COMMUNITY_BUILD=false
 cables_electron="true";
 if [[ "$*" == *"--community"* ]]
@@ -47,7 +15,8 @@ fi
 export cables_electron;
 
 CLEAN=false
-if [ "$1" = "clean" ]; then
+if [[ "$*" == *"--clean"* ]]
+then
   echo -e "${RED}Attempting a clean install, this will delete stuff, please confirm by pressing any key or stop here with ctrl-c...${NC}"
 	while [ true ] ; do
 		read -t 3 -n 1
@@ -56,6 +25,24 @@ if [ "$1" = "clean" ]; then
 			break
 		fi
 	done
+fi
+
+BASEDIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
+
+MISSING=()
+
+for d in shared cables cables_ui cables_electron; do
+    [ -f "${BASEDIR}/${d}/package.json" ] || MISSING+=("${d}")
+done
+
+if [ "${COMMUNITY_BUILD}" = "true" ] && [ ! -f "${BASEDIR}/cables_api/package.json" ]; then
+    MISSING+=("cables_api")
+fi
+
+if [ ${#MISSING[@]} -gt 0 ]; then
+    echo -e "${RED}missing repositories: ${MISSING[*]}${NC}"
+    echo -e "${RED}run ./setup_repos.sh first${NC}"
+    exit 1
 fi
 
 # ==============================================
@@ -75,184 +62,56 @@ if [ "$?" -eq "0" ]; then
         sudo apt-get install -y python3 gcc g++ build-essential autoconf libpng-dev nasm imagemagick
       fi
     fi
-    echo -e "LOADING nodejs VERSION" `cat .nvmrc`
+    echo -e "LOADING nodejs VERSION"  `cat "${BASEDIR}/.nvmrc"`
     source ~/.nvm/nvm.sh
-    nvm install `cat .nvmrc`
-    nvm use `cat .nvmrc`
+    nvm install `cat "${BASEDIR}/.nvmrc"`
+    nvm use `cat "${BASEDIR}/.nvmrc"`
     nvm use
-    nvm alias default `cat .nvmrc`
+    nvm alias default `cat "${BASEDIR}/.nvmrc"`
 else
     node --version > /dev/null 2>&1
     if [ "$?" -eq "0" ]; then
-    	echo -e "${RED}nvm NOT FOUND, RUNNING FOUND nodejs WITH VERSION${NC}" `node --version` "${RED} WANTED${NC}" `cat .nvmrc`;
+    	echo -e "${RED}nvm NOT FOUND, RUNNING FOUND nodejs WITH VERSION${NC}" `node --version` "${RED} WANTED${NC}" `cat "${BASEDIR}/.nvmrc"`;
     else
-    	echo -e "${RED}nvm NOT FOUND, nodejs NOT FOUND, PLEASE INSTALL VERSION${NC}" `cat .nvmrc`;
+    	echo -e "${RED}nvm NOT FOUND, nodejs NOT FOUND, PLEASE INSTALL VERSION${NC}" `cat "${BASEDIR}/.nvmrc"`;
 	exit 1
     fi
 fi
 
 set -e
 set -o pipefail
-npm install --no-save
+
+install_and_build()
+{
+    local name="$1"
+    local dir="$2"
+
+    echo -e ""
+    echo -e "${GREEN}INSTALLING ${name}...${NC}"
+    cd "${BASEDIR}/${dir}"
+    [ "${CLEAN}" = true ] && rm -rf node_modules/
+    npm install --no-save
+
+    echo -e "${GREEN}BUILDING ${name}...${NC}"
+    npm run build
+}
 
 echo -e ""
-echo -e "${GREEN}INSTALLING SHARED...${NC}"
-cd shared/
-if [ "$CLEAN" = "true" ]; then
-  echo -e "  ...deleting node modules";
-  rm -rf node_modules/
-fi
+echo -e "${GREEN}INSTALLING CABLES_DEV...${NC}"
+cd "${BASEDIR}"
+[ "${CLEAN}" = true ] && rm -rf node_modules/
 npm install --no-save
-cd ..
 
-# ==============================================
-# CABLES CORE
-# ==============================================
-
-echo -e ""
-echo -e "${GREEN}INSTALLING CORE...${NC}"
-if [ ! -d "cables/" ]; then
-  git clone ${CABLES_CORE_REPO}
-fi
-cd cables/
-if [ "$CLEAN" = "true" ]; then
-  echo -e "  ...deleting node modules";
-  rm -rf node_modules/
-fi
-
-git remote get-url "${UPSTREAM_REMOTE}" > /dev/null 2>&1 || git remote add "${UPSTREAM_REMOTE}" "${CABLES_CORE_UPSTREAM}"
-git fetch "${UPSTREAM_REMOTE}" || true
-git show-ref --verify --quiet "refs/heads/${SYNC_BRANCH}" || git branch "${SYNC_BRANCH}" "origin/${SYNC_BRANCH}" 2>/dev/null || git branch "${SYNC_BRANCH}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}"
-git checkout "${WORK_BRANCH}" 2>/dev/null || git checkout -b "${WORK_BRANCH}" "origin/${SYNC_BRANCH}"
-git pull origin "${WORK_BRANCH}" || true
-
-npm install --no-save
-cd ..
-
-# ==============================================
-# CABLES API
-# ==============================================
+install_and_build "SHARED"   "shared"
+install_and_build "CORE"     "cables"
+install_and_build "UI"       "cables_ui"
+install_and_build "ELECTRON" "cables_electron"
 
 if [ "$COMMUNITY_BUILD" = "true" ]; then
-  echo -e ""
-  echo -e "${GREEN}INSTALLING API..${NC}"
-  if [ ! -d "cables_api/" ]; then
-    git clone ${CABLES_API_REPO}
-  fi
-  cd cables_api/
-  if [ "$CLEAN" = "true" ]; then
-    echo -e "  ...deleting node modules";
-    rm -rf node_modules/
-  fi
-
-  git checkout develop
-  git pull
-
-  npm install --no-save
-  cd ..
-
-  if [ "$CLEAN" = "true" ]; then
-    echo -e "  ...deleting default assets";
-    rm -rf cables_api/public/assets/library
-  fi
-  if [ ! -d "cables_api/public/assets/library/" ]; then
-      echo -e ""
-      echo -e "${GREEN}INSTALLING DEFAULT ASSETS...${NC}";
-      if [ "$CLEAN" = "true" ]; then
-        git clone ${CABLES_ASSET_LIBRARY_REPO} cables_api/public/assets/library
-      fi
-      mkdir -p cables_api/public/assets/library
-      if [ -d "cables_api/public/assets/library/.git" ]; then
-        git -C cables_api/public/assets/library pull
-      else
-        git clone ${CABLES_ASSET_LIBRARY_REPO} cables_api/public/assets/library
-      fi
-  fi
+    install_and_build "API" "cables_api"
 fi
 
-# ==============================================
-# CABLES UI
-# ==============================================
-
-echo -e ""
-echo -e "${GREEN}INSTALLING UI...${NC}"
-if [ ! -d "cables_ui/" ]; then
-  git clone ${CABLES_UI_REPO}
-fi
-cd cables_ui/
-if [ "$CLEAN" = "true" ]; then
-  echo -e "  ...deleting node modules";
-  rm -rf node_modules/
-fi
-
-git remote get-url "${UPSTREAM_REMOTE}" > /dev/null 2>&1 || git remote add "${UPSTREAM_REMOTE}" "${CABLES_UI_UPSTREAM}"
-git fetch "${UPSTREAM_REMOTE}" || true
-git show-ref --verify --quiet "refs/heads/${SYNC_BRANCH}" || git branch "${SYNC_BRANCH}" "origin/${SYNC_BRANCH}" 2>/dev/null || git branch "${SYNC_BRANCH}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}"
-git checkout "${WORK_BRANCH}" 2>/dev/null || git checkout -b "${WORK_BRANCH}" "origin/${SYNC_BRANCH}"
-git pull origin "${WORK_BRANCH}" || true
-
-npm install --no-save
-cd ..
-
-# ==============================================
-# CABLES ELECTRON
-# ==============================================
-
-echo -e ""
-echo -e "${GREEN}INSTALLING ELECTRON...${NC}"
-if [ ! -d "cables_electron/" ]; then
-  git clone ${CABLES_ELECTRON_REPO}
-fi
-cd cables_electron/
-if [ "$CLEAN" = "true" ]; then
-  echo -e "  ...deleting node modules";
-  rm -rf node_modules/
-fi
-
-git remote get-url "${UPSTREAM_REMOTE}" > /dev/null 2>&1 || git remote add "${UPSTREAM_REMOTE}" "${CABLES_ELECTRON_UPSTREAM}"
-git fetch "${UPSTREAM_REMOTE}" || true
-git show-ref --verify --quiet "refs/heads/${SYNC_BRANCH}" || git branch "${SYNC_BRANCH}" "origin/${SYNC_BRANCH}" 2>/dev/null || git branch "${SYNC_BRANCH}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}"
-git checkout "${WORK_BRANCH}" 2>/dev/null || git checkout -b "${WORK_BRANCH}" "origin/${SYNC_BRANCH}"
-git pull origin "${WORK_BRANCH}" || true
-
-npm install --no-save
-cd ..
-
-# ==============================================
-# BUILDING
-# ==============================================
-
-echo -e ""
-echo -e "${GREEN}BUILDING SHARED...${NC}"
-cd shared/
-npm run build
-cd ..
-
-echo -e ""
-echo -e "${GREEN}BUILDING CORE...${NC}"
-cd cables/
-npm run build
-cd ..
-
-if [ "$COMMUNITY_BUILD" = "true" ]; then
-  echo -e ""
-  echo -e "${GREEN}BUILDING API...${NC}"
-  cd cables_api/
-  npm run build
-  cd ..
-fi
-
-echo -e ""
-echo -e "${GREEN}BUILDING UI...${NC}"
-cd cables_ui/
-npm run build
-cd ..
-
-echo -e ""
-echo -e "${GREEN}BUILDING ELECTRON...${NC}"
-cd cables_electron/
-npm run build
-cd ..
+cd "${BASEDIR}"
 
 NPM_START_CMD="'npm run watch:standalone'"
 echo -e ""
@@ -264,3 +123,4 @@ else
   echo -e "${YELLOW}...then change into cables_electron/ and run 'npm run start' to fire up cables standalone for development${NC}"
 fi
 echo -e ""
+echo -e "DONE"
