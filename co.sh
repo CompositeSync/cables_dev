@@ -1,14 +1,8 @@
-echo "----- share dev"
-git checkout $1
-cd cables
-echo "----- core"
-git checkout $1
-cd ..
-cd cables_ui
-echo "----- ui"
-git checkout $1
-cd ..
-cd cables_api
-echo "----- api"
-git checkout $1
-cd ..
+#!/bin/bash
+BRANCH="${1:?usage: ./co.sh <branch>}"
+
+for repo in . cables cables_ui cables_electron cables_api; do
+  [ -d "${repo}/.git" ] || continue
+  echo "----- ${repo}"
+  git -C "${repo}" checkout "${BRANCH}" || echo "  !! no branch ${BRANCH} in ${repo}"
+done

@@ -1,30 +1,25 @@
 #!/bin/bash -l
-#
-# updates all repositories and merge develop
-#
 
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
 GREEN='\033[0;32m'
 NC='\033[0m' # No Color
 
+UPSTREAM_REMOTE="${CABLES_UPSTREAM_REMOTE:=upstream}"
+UPSTREAM_BRANCH="${CABLES_UPSTREAM_BRANCH:=develop}"
+SYNC_BRANCH="${CABLES_SYNC_BRANCH:=cables-develop}"
+WORK_BRANCH="${CABLES_WORK_BRANCH:=dev}"
+
 BASEDIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 
-FORCE=false
-if [ -n "${1}" ] ; then
-  FORCE=true
-fi
-
 CLEAN=false
-if [[ "${1}" =~ ^(clean|tags/v.*)$ ]] ; then
+if [[ "$*" == *"--clean"* ]]; then
   CLEAN=true
 fi
 
-branch=`git rev-parse --abbrev-ref HEAD`
-git fetch || true
-reslog=$(git log HEAD..origin/${branch} --oneline)
-if [[ "${reslog}" != "" || "${FORCE}" = true ]] ; then
-  git pull
+SYNC_ONLY=true
+if [[ "$*" == *"--sync-and-merge"* ]]; then
+  SYNC_ONLY=false;
 fi
 
 ls ~/.nvm/nvm.sh > /dev/null 2>&1
@@ -44,184 +39,116 @@ fi
 set -e
 set -o pipefail
 
-echo -e ""
-echo -e "${GREEN}UPDATING DEV...${NC}"
-if [[ "${reslog}" != "" || "${FORCE}" = true ]] ; then
-  npm install --no-save
-else
-  echo -e "no changes in git, skipping update"
-fi
+FAILED=()
+PUSH_NEEDED=()
 
-echo -e ""
-echo -e "${GREEN}UPDATING SHARED...${NC}"
-cd shared
-if [ -n "${1}" ] && ! [[ "${1}" =~ ^(clean|force)$ ]]; then
-	git -c advice.detachedHead=false checkout "${1}"
-fi
+sync_repo()
+{
+    local name="$1"
+    local dir="$2"
 
-# get current branch
-branch=`git rev-parse --abbrev-ref HEAD`
-if [[ "${branch}" = "HEAD" && "${1}" =~ ^tags/v.*$ ]]; then branch=$1; fi
-
-# ignore errors here, since branch might not be on remote
-git fetch || true
-if [[ "${reslog}" != "" || "${FORCE}" = true ]] ; then
-  git pull origin "$branch" || true
-  # merge current remote develop if branch is not master or tag
-  if [[ "${branch}" =~ ^(master|tags/v.*)$ || "${1}" =~ ^tags/v.*$ ]]; then
-    echo -e "${RED}not merging origin/develop into master/tag!${NC}"
-  else
-    echo -e "merging current state of origin/develop into ${branch}";
-    git merge origin/develop;
-  fi
-  if [ "$CLEAN" = true ]; then
-    rm -rf node_modules/
-  fi
-  npm install --no-save
-  npm run build
-else
-  echo -e "no changes in git, skipping update"
-fi
-cd "$BASEDIR"
-
-echo -e ""
-echo -e "${GREEN}UPDATING CORE...${NC}"
-cd cables
-
-if [ -n "${1}" ] && ! [[ "${1}" =~ ^(clean|force)$ ]]; then
-	git -c advice.detachedHead=false checkout "${1}"
-fi
-# get current branch
-branch=`git rev-parse --abbrev-ref HEAD`
-if [[ "${branch}" = "HEAD" && "${1}" =~ ^tags/v.*$ ]]; then branch=$1; fi
-
-# ignore errors here, since branch might not be on remote
-git fetch || true
-if ! [[ "${branch}" =~ ^tags/v.*$ ]]; then reslog=$(git log HEAD..origin/${branch} --oneline); fi
-
-if [[ "${reslog}" != "" || "${FORCE}" = true ]] ; then
-  git pull origin "$branch" || true
-  # merge current remote develop if branch is not master or tag
-  if [[ "${branch}" =~ ^(master|tags/v.*)$ || "${1}" =~ ^tags/v.*$ ]]; then
-    echo -e "${RED}not merging origin/develop into master/tag!${NC}"
-  else
-    echo -e "merging current state of origin/develop into ${branch}";
-    git merge origin/develop;
-  fi
-  if [ "$CLEAN" = true ]; then
-    rm -rf node_modules/
-  fi
-  npm install --no-save
-  npm run build
-else
-  echo -e "no changes in git, skipping update"
-fi
-cd "$BASEDIR"
-
-if [ -d cables_api ]; then
-  if [ -f cables_api/package.json ]; then
     echo -e ""
-      echo -e "${GREEN}UPDATING API...${NC}"
-      cd cables_api
+    echo -e "${GREEN}SYNCING ${name}...${NC}"
 
-      if [ -n "${1}" ] && ! [[ "${1}" =~ ^(clean|force)$ ]]; then
-        git -c advice.detachedHead=false checkout "${1}"
-      fi
-      # get current branch
-      branch=`git rev-parse --abbrev-ref HEAD`
-      if [[ "${branch}" = "HEAD" && "${1}" =~ ^tags/v.*$ ]]; then branch=$1; fi
+    cd "${BASEDIR}/${dir}" || { echo -e "${RED}  ${dir}/ not found, skipping${NC}"; return 0; }
 
-      # ignore errors here, since branch might not be on remote
-      git fetch || true
-      if ! [[ "${branch}" =~ ^tags/v.*$ ]]; then reslog=$(git log HEAD..origin/${branch} --oneline); fi
-
-      if [[ "${reslog}" != "" || "${FORCE}" = true ]] ; then
-        git pull origin "$branch" || true
-        # merge current remote develop if branch is not master or tag
-        if [[ "${branch}" =~ ^(master|tags/v.*)$ || "${1}" =~ ^tags/v.*$ ]]; then
-          echo -e "${RED}not merging origin/develop into master/tag!${NC}"
-        else
-          echo -e "merging current state of origin/develop into ${branch}";
-          git merge origin/develop;
-        fi
-        if [ "$CLEAN" = true ]; then
-          rm -rf node_modules/
-        fi
-        npm install --no-save
-        npm run build
-      else
-        echo -e "no changes in git, skipping update"
-      fi
-  fi
-fi
-cd "$BASEDIR"
-
-echo -e ""
-echo -e "${GREEN}UPDATING UI...${NC}"
-cd cables_ui
-
-if [ -n "${1}" ] && ! [[ "${1}" =~ ^(clean|force)$ ]]; then
-	git -c advice.detachedHead=false checkout "${1}"
-fi
-# get current branch
-branch=`git rev-parse --abbrev-ref HEAD`
-if [[ "${branch}" = "HEAD" && "${1}" =~ ^tags/v.*$ ]]; then branch=$1; fi
-
-# ignore errors here, since branch might not be on remote
-git fetch || true
-if ! [[ "${branch}" =~ ^tags/v.*$ ]]; then reslog=$(git log HEAD..origin/${branch} --oneline); fi
-
-if [[ "${reslog}" != "" || "${FORCE}" = true ]] ; then
-  git pull origin "${branch}" || true
-  # merge current remote develop if branch is not master or tag
-  if [[ "${branch}" =~ ^(master|tags/v.*)$ || "${1}" =~ ^tags/v.*$ ]]; then
-    echo -e "${RED}not merging origin/develop into master/tag!${NC}"
-  else
-    echo -e "merging current state of origin/develop into ${branch}";
-    git merge origin/develop;
-  fi
-  if [ "$CLEAN" = true ]; then
-    rm -rf node_modules/
-  fi
-  npm install --no-save
-  npm run build
-else
-  echo -e "no changes in git, skipping update"
-fi
-cd "$BASEDIR"
-
-if [ -d cables_electron ]; then
-  echo -e ""
-  echo -e "${GREEN}UPDATING ELECTRON...${NC}"
-  cd cables_electron
-
-  if [ -n "${1}" ] && ! [[ "${1}" =~ ^(clean|force)$ ]]; then
-    git -c advice.detachedHead=false checkout "${1}"
-  fi
-  # get current branch
-  branch=`git rev-parse --abbrev-ref HEAD`
-  # ignore errors here, since branch might not be on remote
-  git fetch || true
-  if ! [[ "${branch}" =~ ^tags/v.*$ ]]; then reslog=$(git log HEAD..origin/${branch} --oneline); fi
-
-  if [[ "${reslog}" != "" || "${FORCE}" = true ]] ; then
-    git pull origin "${branch}" || true
-    # merge current remote develop if branch is not master or tag
-    if [[ "${branch}" =~ ^(master|tags/v.*)$ || "${1}" =~ ^tags/v.*$ ]]; then
-      echo -e "${RED}not merging origin/develop into master/tag!${NC}"
-    else
-      echo -e "merging current state of origin/develop into ${branch}";
-      git merge origin/develop;
+    if ! git remote get-url "${UPSTREAM_REMOTE}" > /dev/null 2>&1; then
+        echo -e "${YELLOW}  no '${UPSTREAM_REMOTE}' remote - skipping${NC}"
+        return 0
     fi
-    if [ "$CLEAN" = true ]; then
-      rm -rf node_modules/
+
+    git fetch origin || true
+    git fetch "${UPSTREAM_REMOTE}" || true
+
+    local start_branch
+    start_branch=$(git rev-parse --abbrev-ref HEAD)
+
+    # make sure the sync branch exists locally
+    git show-ref --verify --quiet "refs/heads/${SYNC_BRANCH}" || git branch "${SYNC_BRANCH}" "origin/${SYNC_BRANCH}" 2>/dev/null || git branch "${SYNC_BRANCH}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}"
+
+    if ! git checkout "${SYNC_BRANCH}"; then
+        echo -e "${RED}  cannot switch to ${SYNC_BRANCH} - commit or stash first${NC}"
+        return 1
     fi
+
+    if ! git merge --ff-only "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}"; then
+        echo -e "${RED}  ${SYNC_BRANCH} has diverged from ${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}${NC}"
+        echo -e "${RED}  something was committed to the sync branch - resolve by hand${NC}"
+        if ! git checkout "${start_branch}"; then
+            echo -e "${RED}  could not return to ${start_branch} - you are on ${SYNC_BRANCH}${NC}"
+        fi
+        return 1
+    fi
+
+    # note whether the fork on github now trails your local sync branch
+    if [ -n "$(git log --oneline "origin/${SYNC_BRANCH}..${SYNC_BRANCH}" 2>/dev/null)" ]; then
+        PUSH_NEEDED+=("${dir}")
+    fi
+
+    if [ "${SYNC_ONLY}" = true ]; then
+        if ! git checkout "${start_branch}"; then
+            echo -e "${RED}  could not return to ${start_branch} - you are on ${SYNC_BRANCH}${NC}"
+            return 1
+        fi
+        return 0
+    fi
+
+    if ! git checkout "${WORK_BRANCH}"; then
+        echo -e "${RED}  cannot switch to ${WORK_BRANCH} - commit or stash first${NC}"
+        return 1
+    fi
+
+    git pull origin "${WORK_BRANCH}" || true
+    echo -e "  merging ${SYNC_BRANCH} into ${WORK_BRANCH}"
+    if ! git merge "${SYNC_BRANCH}"; then
+        echo -e "${RED}  merge conflict in ${name} - resolve, then re-run${NC}"
+        return 1
+    fi
+}
+
+build_repo()
+{
+    local name="$1"
+    local dir="$2"
+    [ -d "${BASEDIR}/${dir}" ] || return 0
+    echo -e ""
+    echo -e "${GREEN}BUILDING ${name}...${NC}"
+    cd "${BASEDIR}/${dir}" || return 0
+    [ "${CLEAN}" = true ] && rm -rf node_modules/
     npm install --no-save
-  else
-    echo -e "no changes in git, skipping update"
-  fi
+    npm run build
+}
+
+# --- sync: cables_api is deliberately absent, it tracks upstream develop ---
+sync_repo "CABLES_DEV" "."               || FAILED+=("cables_dev")
+sync_repo "CORE"       "cables"          || FAILED+=("cables")
+sync_repo "UI"         "cables_ui"       || FAILED+=("cables_ui")
+sync_repo "ELECTRON"   "cables_electron" || FAILED+=("cables_electron")
+
+cd "${BASEDIR}"
+
+if [ ${#FAILED[@]} -gt 0 ]; then
+    echo -e ""
+    echo -e "${RED}SYNC FAILED IN: ${FAILED[*]} - not building${NC}"
+    exit 1
 fi
-cd "$BASEDIR"
+
+if [ "${SYNC_ONLY}" = false ]; then
+    build_repo "SHARED"   "shared"
+    build_repo "CORE"     "cables"
+    build_repo "UI"       "cables_ui"
+    build_repo "ELECTRON" "cables_electron"
+fi
+
+cd "${BASEDIR}"
+
+if [ ${#PUSH_NEEDED[@]} -gt 0 ]; then
+    echo -e ""
+    echo -e "${YELLOW}these forks are behind your local ${SYNC_BRANCH} - push to update them on github:${NC}"
+    for d in "${PUSH_NEEDED[@]}"; do
+        echo -e "  (cd ${d} && git push origin ${SYNC_BRANCH})"
+    done
+fi
 
 echo -e ""
 echo -e "${GREEN}DONE${NC}"
