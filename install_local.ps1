@@ -27,7 +27,7 @@ if ($args -contains "--clean")
 # PREFLIGHT
 # ==============================================
 
-$repos = @("shared", "cables", "cables_ui", "cables_electron")
+$repos = @("cables_shared", "cables", "cables_ui", "cables_electron")
 if ($CommunityBuild)
 {
     $repos += "cables_api"
@@ -148,7 +148,7 @@ finally
     Pop-Location
 }
 
-Install-And-Build "SHARED"   "shared"
+Install-And-Build "SHARED"   "cables_shared"
 Install-And-Build "CORE"     "cables"
 Install-And-Build "UI"       "cables_ui"
 Install-And-Build "ELECTRON" "cables_electron"

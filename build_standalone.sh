@@ -45,7 +45,7 @@ echo "INSTALLING cables_dev DEPENDENCIES"
 $NPM_EXE install
 
 echo "BUILDING shared"
-cd shared
+cd cables_shared
 $NPM_EXE install
 $NPM_EXE run build
 cd ..

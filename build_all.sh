@@ -35,7 +35,7 @@ fi
 
 echo -e ""
 echo -e "${GREEN}BUILDING SHARED...${NC}"
-cd shared
+cd cables_shared
 npm run build
 cd ..
 

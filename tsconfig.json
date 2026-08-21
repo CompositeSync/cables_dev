@@ -10,8 +10,8 @@
         ]
     },
     "include": [
-        "shared/api/**/*",
-        "shared/client/src/**/*",
+        "cables_shared/api/**/*",
+        "cables_shared/client/src/**/*",
         "cables_ui/src/**/*",
         "cables/src/core/**/*",
         "cables/src/corelibs/**/*"

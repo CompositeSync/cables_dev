@@ -4,7 +4,7 @@
     "destination": "dist/ui",
     "includes": [
         "^cables_ui/src/.*\\.js$",
-        "^shared/client/index.js$"
+        "^cables_shared/client/index.js$"
     ],
     "excludes": [
         "node_modules"
@@ -47,7 +47,7 @@
                         "to": "./"
                     },
                     {
-                        "from": "^cables_dev/shared/client/index.js",
+                        "from": "^cables_dev/cables_shared/client/index.js",
                         "to": "cables-shared-client"
                     }
                 ]

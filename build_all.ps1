@@ -104,14 +104,14 @@ function Build-Repo
 }
 
 Install-Repo "DEV"        "."
-Install-Repo "SHARED"     "shared"
-Install-Repo "SHARED\API" "shared\api"
+Install-Repo "SHARED"     "cables_shared"
+Install-Repo "SHARED\API" "cables_shared\api"
 Install-Repo "CORE"       "cables"
 Install-Repo "UI"         "cables_ui"
 Install-Repo "ELECTRON"   "cables_electron"
 Install-Repo "API"        "cables_api"
 
-Build-Repo "SHARED"   "shared"
+Build-Repo "SHARED"   "cables_shared"
 Build-Repo "CORE"     "cables"
 Build-Repo "UI"       "cables_ui"
 Build-Repo "ELECTRON" "cables_electron"

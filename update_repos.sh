@@ -134,7 +134,7 @@ if [ ${#FAILED[@]} -gt 0 ]; then
 fi
 
 if [ "${SYNC_ONLY}" = false ]; then
-    build_repo "SHARED"   "shared"
+    build_repo "SHARED"   "cables_shared"
     build_repo "CORE"     "cables"
     build_repo "UI"       "cables_ui"
     build_repo "ELECTRON" "cables_electron"

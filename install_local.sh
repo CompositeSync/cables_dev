@@ -31,7 +31,7 @@ BASEDIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 
 MISSING=()
 
-for d in shared cables cables_ui cables_electron; do
+for d in cables_shared cables cables_ui cables_electron; do
     [ -f "${BASEDIR}/${d}/package.json" ] || MISSING+=("${d}")
 done
 
@@ -102,7 +102,7 @@ cd "${BASEDIR}"
 [ "${CLEAN}" = true ] && rm -rf node_modules/
 npm install --no-save
 
-install_and_build "SHARED"   "shared"
+install_and_build "SHARED"   "cables_shared"
 install_and_build "CORE"     "cables"
 install_and_build "UI"       "cables_ui"
 install_and_build "ELECTRON" "cables_electron"

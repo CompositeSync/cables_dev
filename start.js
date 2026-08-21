@@ -7,7 +7,7 @@ const electron = args && args[0] === "standalone";
 
 let commands = [
     {
-        "command": "cd shared && npm run build",
+        "command": "cd cables_shared && npm run build",
         "name": "shared",
         "prefixColor": "blue",
         "env": { "cables_electron": electron, "NODE_OPTIONS": "--disable-warning=ExperimentalWarning" }

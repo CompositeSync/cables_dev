@@ -253,7 +253,7 @@ export default class Cables extends SharedUtil
     getChangelogLocation()
     {
         if (this._config.path.changelog) return path.join(this._dirname, this._config.path.changelog);
-        return path.join(this.getSourcePath(), "../../shared/changelog.json");
+        return path.join(this.getSourcePath(), "../../cables_shared/changelog.json");
     }
 
     getLogLevel()

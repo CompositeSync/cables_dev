@@ -5,8 +5,8 @@
   "includes": [
     "^cables_electron/src/.*\\.js$",
     "^cables_electron/src_client/.*\\.js$",
-    "^shared/client/index.js$",
-    "^shared/api/index.js$"
+    "^cables_shared/client/index.js$",
+    "^cables_shared/api/index.js$"
   ],
   "excludes": [
     "node_modules"
@@ -56,11 +56,11 @@
                       "to": "./"
                   },
                   {
-                      "from": "^cables_dev/shared/client/index.js",
+                      "from": "^cables_dev/cables_shared/client/index.js",
                       "to": "cables-shared-client"
                   },
                   {
-                      "from": "^cables_dev/shared/api/index.js",
+                      "from": "^cables_dev/cables_shared/api/index.js",
                       "to": "cables-shared-api"
                   }
               ]
